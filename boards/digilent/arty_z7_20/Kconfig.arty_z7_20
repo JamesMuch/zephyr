@@ -1,0 +1,7 @@
+# Digilent Arty Z7-20 board configuration
+
+# Copyright (c) 2026 James Much
+# SPDX-License-Identifier: Apache-2.0
+
+config BOARD_ARTY_Z7_20
+	select SOC_XC7Z020

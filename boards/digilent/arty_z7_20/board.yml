@@ -1,0 +1,6 @@
+board:
+  name: arty_z7_20
+  full_name: Arty Z7-20
+  vendor: digilent
+  socs:
+  - name: xc7z020

@@ -1,0 +1,87 @@
+/*
+ * Copyright (c) 2026 James Much
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Two AXI GPIO IP blocks live in the PL fabric of the arty_z7_walkthrough design:
+ *   AXI_GPIO_LED @ 0x41210000  - 4-bit output, drives LD0..LD3
+ *   AXI_GPIO_BTN @ 0x41200000  - 4-bit input,  reads  BTN0..BTN3
+ * The PL bitstream must be programmed and the PS<->PL level shifters enabled
+ * (ps7_post_config) before these are accessible from the PS.
+ */
+
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
+/ {
+	leds {
+		compatible = "gpio-leds";
+		led0: led_0 { gpios = <&axi_gpio_led 0 GPIO_ACTIVE_HIGH>; label = "LD0"; };
+		led1: led_1 { gpios = <&axi_gpio_led 1 GPIO_ACTIVE_HIGH>; label = "LD1"; };
+		led2: led_2 { gpios = <&axi_gpio_led 2 GPIO_ACTIVE_HIGH>; label = "LD2"; };
+		led3: led_3 { gpios = <&axi_gpio_led 3 GPIO_ACTIVE_HIGH>; label = "LD3"; };
+	};
+
+	buttons {
+		compatible = "gpio-keys";
+		btn0: button_0 {
+			gpios = <&axi_gpio_btn 0 GPIO_ACTIVE_HIGH>;
+			label = "BTN0";
+			zephyr,code = <INPUT_KEY_0>;
+		};
+		btn1: button_1 {
+			gpios = <&axi_gpio_btn 1 GPIO_ACTIVE_HIGH>;
+			label = "BTN1";
+			zephyr,code = <INPUT_KEY_1>;
+		};
+		btn2: button_2 {
+			gpios = <&axi_gpio_btn 2 GPIO_ACTIVE_HIGH>;
+			label = "BTN2";
+			zephyr,code = <INPUT_KEY_2>;
+		};
+		btn3: button_3 {
+			gpios = <&axi_gpio_btn 3 GPIO_ACTIVE_HIGH>;
+			label = "BTN3";
+			zephyr,code = <INPUT_KEY_3>;
+		};
+	};
+
+	aliases {
+		led0 = &led0;
+		led1 = &led1;
+		led2 = &led2;
+		led3 = &led3;
+		sw0 = &btn0;
+		sw1 = &btn1;
+		sw2 = &btn2;
+		sw3 = &btn3;
+	};
+
+	axi_gpio_led: gpio@41210000 {
+		compatible = "xlnx,xps-gpio-1.00.a";
+		reg = <0x41210000 0x10000>;
+		gpio-controller;
+		#gpio-cells = <2>;
+		xlnx,all-inputs = <0x0>;
+		xlnx,all-outputs = <0x1>;
+		xlnx,gpio-width = <0x4>;
+		xlnx,is-dual = <0x0>;
+		xlnx,dout-default = <0x0>;
+		xlnx,tri-default = <0x0>;
+		status = "okay";
+	};
+
+	axi_gpio_btn: gpio@41200000 {
+		compatible = "xlnx,xps-gpio-1.00.a";
+		reg = <0x41200000 0x10000>;
+		gpio-controller;
+		#gpio-cells = <2>;
+		xlnx,all-inputs = <0x1>;
+		xlnx,all-outputs = <0x0>;
+		xlnx,gpio-width = <0x4>;
+		xlnx,is-dual = <0x0>;
+		xlnx,dout-default = <0x0>;
+		xlnx,tri-default = <0xffffffff>;
+		status = "okay";
+	};
+};

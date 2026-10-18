@@ -1,0 +1,14 @@
+# Copyright (c) 2026 James Much
+# SPDX-License-Identifier: Apache-2.0
+
+identifier: arty_z7_20
+name: Digilent Arty Z7-20
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+  - gnuarmemb
+ram: 524288
+supported:
+  - gpio
+vendor: digilent
