@@ -26,70 +26,77 @@ The Zynq-7000 series SoC needs to be initialized prior to running a Zephyr appli
 achieved in a number of ways (e.g. using the Xilinx First Stage Boot Loader (FSBL), the Xilinx
 Vivado generated ``ps_init.tcl`` JTAG script, Das U-Boot Secondary Program Loader (SPL), ...).
 
-The Zynq-7000 PS must be initialized once per power-on/reset before the Zephyr image (linked to run
-from DDR at ``0x0``) can execute. The board's :file:`support/` directory provides two ways to do this
-over JTAG.
+The Zynq-7000 PS must be initialized after every power-on or reset before the Zephyr image, which
+runs from DDR, can execute. The default runner is ``xsdb``, which ships with AMD Vitis; add the
+directory containing ``xsdb`` to ``PATH``. The board's :file:`support/xsdb.cfg` resets the system,
+optionally programs a PL bitstream, initializes the PS, then loads and starts the application on
+CPU 0.
 
-Initializing the PS with ``ps7_init`` (recommended)
-===================================================
+Flashing with ``ps7_init.tcl``
+==============================
 
-:file:`support/ps7_init.cfg` replays the PS initialization (PLL clocks, DDR controller and MIO) as
-direct OpenOCD register writes, generated from this board's Vivado ``ps7_init.tcl`` export. No CPU
-code is executed, so it cannot fault or hang the core the way running a boot loader over JTAG can,
-and it requires no external build. It is sourced automatically by :file:`support/openocd.cfg`, so it
-is available as the ``ps7_init`` OpenOCD command.
+Export ``ps7_init.tcl`` from the Vivado project of your hardware design (it is generated with the
+block design output products, and is included in the exported XSA). A design that only applies the
+Digilent Arty Z7-20 board preset to the Zynq PS is sufficient for applications that do not use the
+PL.
 
-Ensure the board is configured for JTAG boot and turn on/reset the board (press the ``PS-SRST``
-button). Then bring up the PS and load the :zephyr:code-sample:`hello_world` application in a single
-step by passing ``ps7_init`` as an OpenOCD pre-load command:
+Set the boot mode jumper JP4 to ``JTAG`` and power-cycle the board. In ``QSPI`` or ``SD`` boot
+mode, the reset issued by :file:`support/xsdb.cfg` makes the BootROM start the boot image from that
+device while the PS is being initialized over JTAG.
+
+Open a serial terminal on the USB-UART at 115200 8N1; the console is the PS UART0. Then build and
+flash the :zephyr:code-sample:`hello_world` application:
+
+.. zephyr-app-commands::
+   :zephyr-app: samples/hello_world
+   :board: arty_z7_20
+   :goals: build
 
 .. code-block:: console
 
-   west flash --cmd-pre-load "ps7_init"
+   west flash --param ps7_init /path/to/ps7_init.tcl
 
-The console UART is the PS UART0, routed to the on-board USB-UART bridge. Open a serial terminal at
-115200 8N1, and you should see the following message in the terminal:
+You should see the following message in the terminal:
 
 .. code-block:: console
 
    *** Booting Zephyr OS vx.xx.x-xxx-gxxxxxxxxxxxx ***
    Hello World! arty_z7_20
 
-``ps7_init`` disables the MMU/caches and uses physical addressing, so it is safe to re-run: pass
-``--cmd-pre-load "ps7_init"`` on every ``west flash``, including when re-flashing a board that is
-still running a previously loaded image -- no PS-SRST is required between iterations.
+To also program the PL, pass the bitstream of the same design with ``--bitstream design.bit``. The
+PS-PL level shifters are enabled by ``ps7_post_config`` from the same ``ps7_init.tcl``.
 
-.. note::
+Flashing with a boot loader ELF
+===============================
 
-   :file:`ps7_init.cfg` targets silicon revision 3.0 (the production XC7Z020). On connect it prints
-   the ``PSS_IDCODE`` register and the decoded silicon revision; if your part reports a different
-   revision, regenerate the file from the matching ``ps7_*_init_data_x_0`` procedures in your
-   ``ps7_init.tcl``.
-
-Initializing the PS with a boot loader ELF (alternative)
-========================================================
-
-Alternatively, :file:`support/openocd.cfg` provides a ``ps_init`` helper that loads and runs a
-first-stage boot loader ELF over JTAG. Use a U-Boot SPL (``u-boot-spl.elf``) or a Xilinx FSBL
-(``fsbl.elf``) **built for this exact board**, so its DDR parameters match:
+Instead of ``ps7_init.tcl``, the PS can be initialized by a first-stage boot loader ELF built for
+this board, such as a Xilinx FSBL or a U-Boot SPL:
 
 .. code-block:: console
 
-   west flash --cmd-pre-load "ps_init /path/to/u-boot-spl.elf"
+   west flash --fsbl /path/to/fsbl.elf
 
 For more on building Das U-Boot for Xilinx Zynq-7000 series SoCs, see the `Das U-Boot Website`_ and
 `Using Distro Boot With Xilinx U-Boot`_.
 
-Debugging
-=========
+OpenOCD
+=======
 
-Initialize the PS, then start a debug session:
+The ``openocd`` runner is also supported. :file:`support/openocd.cfg` provides a ``ps_init``
+helper that runs a boot loader ELF before the application is loaded:
 
 .. code-block:: console
 
-   openocd -s boards/digilent/arty_z7_20/support \
-       -f openocd.cfg -c "init; ps7_init; shutdown"
-   west debug
+   west flash --runner openocd --cmd-pre-load "ps_init /path/to/u-boot-spl.elf"
+
+Debugging
+=========
+
+Start a debug session in XSDB. The PS is initialized the same way as for flashing:
+
+.. code-block:: console
+
+   west debug --param ps7_init /path/to/ps7_init.tcl
 
 Step through the application in your debugger, and you should see the following message in the
 terminal:
